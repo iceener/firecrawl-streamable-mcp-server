@@ -158,7 +158,11 @@ export class FirecrawlClient {
   /**
    * Scrape a single URL
    */
-  async scrape(url: string, options: ScrapeOptions = {}): Promise<FirecrawlScrapeResult> {
+  async scrape(
+    url: string,
+    options: ScrapeOptions = {},
+    signal?: AbortSignal,
+  ): Promise<FirecrawlScrapeResult> {
     const body = {
       url,
       formats: options.formats ?? ['markdown'],
@@ -170,7 +174,7 @@ export class FirecrawlClient {
       location: options.location,
     };
 
-    return this.request<FirecrawlScrapeResult>('/scrape', 'POST', body);
+    return this.request<FirecrawlScrapeResult>('/scrape', 'POST', body, signal);
   }
 
   /**
@@ -180,6 +184,7 @@ export class FirecrawlClient {
     urls: string[],
     options: ScrapeOptions = {},
     onProgress?: (completed: number, total: number) => void,
+    signal?: AbortSignal,
   ): Promise<FirecrawlScrapeResult['data'][]> {
     // Start batch job
     const body = {
@@ -197,6 +202,7 @@ export class FirecrawlClient {
       '/batch/scrape',
       'POST',
       body,
+      signal,
     );
 
     if (!startResponse.success || !startResponse.id) {
@@ -214,7 +220,9 @@ export class FirecrawlClient {
     let nextUrl: string | undefined = `/batch/scrape/${jobId}`;
 
     while (nextUrl) {
+      signal?.throwIfAborted();
       await this.sleep(2000); // Poll every 2 seconds
+      signal?.throwIfAborted();
 
       const currentUrl: string = nextUrl;
       const statusPath: string = currentUrl.startsWith('http')
@@ -224,6 +232,8 @@ export class FirecrawlClient {
       const status: FirecrawlBatchScrapeStatus = await this.request<FirecrawlBatchScrapeStatus>(
         statusPath,
         'GET',
+        undefined,
+        signal,
       );
 
       if (onProgress) {
@@ -259,7 +269,11 @@ export class FirecrawlClient {
   /**
    * Search the web
    */
-  async search(query: string, options: SearchOptions = {}): Promise<FirecrawlSearchResult> {
+  async search(
+    query: string,
+    options: SearchOptions = {},
+    signal?: AbortSignal,
+  ): Promise<FirecrawlSearchResult> {
     const body: Record<string, unknown> = {
       query,
       limit: options.limit ?? 10,
@@ -282,17 +296,24 @@ export class FirecrawlClient {
       };
     }
 
-    return this.request<FirecrawlSearchResult>('/search', 'POST', body);
+    return this.request<FirecrawlSearchResult>('/search', 'POST', body, signal);
   }
 
   /**
    * Make an API request with rate limiting and retry logic
    */
-  private async request<T>(path: string, method: 'GET' | 'POST', body?: unknown): Promise<T> {
+  private async request<T>(
+    path: string,
+    method: 'GET' | 'POST',
+    body?: unknown,
+    signal?: AbortSignal,
+  ): Promise<T> {
     let lastError: Error | null = null;
 
     for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
+      signal?.throwIfAborted();
       await this.rateLimiter.acquire();
+      signal?.throwIfAborted();
 
       try {
         const url = `${this.baseUrl}${path}`;
@@ -305,6 +326,7 @@ export class FirecrawlClient {
             'Content-Type': 'application/json',
           },
           body: body ? JSON.stringify(body) : undefined,
+          signal,
         });
 
         // Handle rate limiting
@@ -353,6 +375,7 @@ export class FirecrawlClient {
       } catch (error) {
         lastError = error instanceof Error ? error : new Error(String(error));
 
+        if (signal?.aborted) throw lastError;
         if (error instanceof ToolError) {
           throw error;
         }

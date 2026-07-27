@@ -1,5 +1,5 @@
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { z } from 'zod';
+import type { CallToolResult } from '@modelcontextprotocol/server';
+import * as z from 'zod/v4';
 import { config } from '../config/env.js';
 import { fileStorage } from '../services/file-storage.js';
 import {
@@ -133,7 +133,7 @@ Time filters (tbs parameter):
 
   handler: async (args: unknown, extra: HandlerExtra): Promise<CallToolResult> => {
     // Check for cancellation
-    if (extra.signal?.aborted) {
+    if (extra.mcpReq.signal.aborted) {
       return cancelledError();
     }
 
@@ -175,7 +175,7 @@ Time filters (tbs parameter):
     // Process each query
     for (const query of queries) {
       // Check for cancellation between queries
-      if (extra.signal?.aborted) {
+      if (extra.mcpReq.signal.aborted) {
         logger.info('search', { message: 'Search cancelled', completedQueries: successCount });
         break;
       }
@@ -183,7 +183,11 @@ Time filters (tbs parameter):
       try {
         logger.debug('search', { message: 'Executing query', query });
 
-        const searchResult = await firecrawlClient.search(query, searchOptions);
+        const searchResult = await firecrawlClient.search(
+          query,
+          searchOptions,
+          extra.mcpReq.signal,
+        );
 
         if (searchResult.success && searchResult.data) {
           const data = searchResult.data;

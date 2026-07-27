@@ -1,5 +1,5 @@
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { z } from 'zod';
+import type { CallToolResult } from '@modelcontextprotocol/server';
+import * as z from 'zod/v4';
 import { config } from '../config/env.js';
 import { fileStorage } from '../services/file-storage.js';
 import { firecrawlClient, type ScrapeOptions } from '../services/firecrawl-client.js';
@@ -104,7 +104,7 @@ For batch operations, uses Firecrawl's batch API for efficiency.`,
 
   handler: async (args: unknown, extra: HandlerExtra): Promise<CallToolResult> => {
     // Check for cancellation
-    if (extra.signal?.aborted) {
+    if (extra.mcpReq.signal.aborted) {
       return cancelledError();
     }
 
@@ -144,7 +144,7 @@ For batch operations, uses Firecrawl's batch API for efficiency.`,
       if (urls.length === 1) {
         // Single URL scrape
         const firstUrl = urls[0] as string;
-        const result = await firecrawlClient.scrape(firstUrl, scrapeOptions);
+        const result = await firecrawlClient.scrape(firstUrl, scrapeOptions, extra.mcpReq.signal);
 
         if (result.success && result.data) {
           const data = result.data;
@@ -201,6 +201,7 @@ For batch operations, uses Firecrawl's batch API for efficiency.`,
               total,
             });
           },
+          extra.mcpReq.signal,
         );
 
         // Process batch results

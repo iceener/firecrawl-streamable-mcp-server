@@ -2,6 +2,10 @@
 
 An MCP server for [Firecrawl](https://firecrawl.dev) - web scraping and search with batch support, rate limiting, and flexible output modes.
 
+> **Release status (2026-07-27):** this repository intentionally pins `@modelcontextprotocol/server` and the test-only `@modelcontextprotocol/client` to `2.0.0-beta.5`. These packages implement the `2026-07-28` release candidate, not a final published protocol. Re-run the final release gate before claiming final conformance.
+
+The server uses the public `serveStdio` entry with legacy mode set to `serve`. The SDK chooses the protocol era from the opening exchange and pins one server instance to that stdio connection. Standard output is reserved for MCP frames; diagnostics are written only to standard error.
+
 ## Features
 
 - **Scrape Tool**: Extract content from web pages
@@ -198,8 +202,15 @@ bun run typecheck
 # Format code
 bun run format
 
-# Build for distribution
+# Run the official-client source protocol matrix
+bun run test:protocol
+
+# Build for distribution and repeat the handshake against Node
 bun run build
+bun run test:protocol:built
+
+# Check formatting
+bun run format:check
 ```
 
 ## License
